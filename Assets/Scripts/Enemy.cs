@@ -42,7 +42,7 @@ public class Enemy : MonoBehaviour
     private void Die(ShootingAgent shooter)
     {
         Debug.Log(message: "I died!");
-        shooter.AddReward(1);
+        shooter.AddReward(1f);
         Destroy(gameObject);
     }
 

@@ -33,30 +33,37 @@ public class ShootingAgent : Agent
             return;
         }
 
-        int layerMask = 1 << LayerMask.NameToLayer("Enemy");
         Vector3 direction = transform.forward;
+        int layerMask = (1 << LayerMask.NameToLayer("Enemy")) | (1 << LayerMask.NameToLayer("Obstacle"));
 
         Debug.Log("Shot");
         Debug.DrawRay(shootPoint.position, direction * 5f, Color.green, 2f);
 
-        Vector3 endPosition = shootPoint.position + direction * 100f;
-
         if (Physics.Raycast(shootPoint.position, direction, out var hit, 200f, layerMask))
         {
-            endPosition = hit.point;
-            var enemyHit = hit.transform.GetComponent<Enemy>();
-            if (enemyHit != null)
+            var enemy = hit.transform.GetComponent<Enemy>();
+            if (enemy != null)
             {
-                enemyHit.GetShot(damage, this);
+                enemy.GetShot(damage, this);
             }
-            else AddReward(-0.1f);
-        }
-        else AddReward(-0.1f);
+            else
+            {
+                // Obstacle 먼저 맞은 경우
+                AddReward(-0.1f);
+            }
 
-        StartCoroutine(DrawBulletLine(shootPoint.position, endPosition));
+            StartCoroutine(DrawBulletLine(shootPoint.position, hit.point));
+        }
+        else
+        {
+            // 아무것도 안 맞음
+            AddReward(-0.1f);
+            StartCoroutine(DrawBulletLine(shootPoint.position, shootPoint.position + direction * 100f));
+        }
 
         currentTime = 0;
     }
+
 
     private IEnumerator DrawBulletLine(Vector3 start, Vector3 end)
     {
@@ -81,7 +88,7 @@ public class ShootingAgent : Agent
 
         if (Manager.instance.IsEnd())
         {
-            AddReward(5f);
+            AddReward(3f);
             EndEpisode();
         }
         else if (agentDie)
@@ -154,20 +161,19 @@ public class ShootingAgent : Agent
 
     public override void OnEpisodeBegin()
     {
-        Manager.instance.DelEnemy();
+        StartCoroutine(EpisodeSetupRoutine());
+    }
 
-        //int random = Random.Range(3, 6);
-        int count = 5;
-        for (int i = 0; i < count; i++)
-        {
-            Manager.instance.SpawnEnemy();
-        }
+    private IEnumerator EpisodeSetupRoutine()
+    {
+        // 환경 설정 시작
+        yield return StartCoroutine(Manager.instance.SetupEnvironment(2));
 
+        // NavMesh, 맵, 적이 모두 준비된 이후 초기화
         agentDie = false;
-
-        // 초기 위치/속도 초기화
         transform.position = startPosition;
         rb.velocity = Vector3.zero;
+        transform.rotation = Quaternion.identity;
     }
 
     private void OnCollisionEnter(Collision collision)
